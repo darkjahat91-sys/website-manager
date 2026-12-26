@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Website Manager — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<style>
+:root{--bg:#0c0d10;--panel:#14161b;--panel2:#1b1e25;--line:#292d36;--text:#f4f5f7;--muted:#9299a6;--accent:#ff762e;--green:#42c98a;--red:#ff5d67}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px 'DM Sans',sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 0,#292017 0,transparent 50%),var(--bg)}
+.login-card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:30px;box-shadow:0 25px 80px #0008}.logo{font:800 22px Manrope}.logo span{color:var(--accent)}.muted{color:var(--muted)}h1,h2,h3{font-family:Manrope;margin:0}h1{font-size:25px}h2{font-size:18px}h3{font-size:14px}
+.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:12px;color:var(--muted);font-weight:700}.field input,.field textarea,.field select{width:100%;background:#0e1014;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;outline:none}.field textarea{min-height:90px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}
+.btn{border:0;border-radius:10px;padding:11px 15px;font-weight:700;background:var(--accent);color:#17100b}.btn.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}.btn.danger{background:#3a171c;color:#ff9ba1}.btn.small{padding:8px 10px;font-size:12px}.btn:disabled{opacity:.5;cursor:not-allowed}
+#app{min-height:100vh}.topbar{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#101216;position:sticky;top:0;z-index:5}.top-actions{display:flex;gap:9px;align-items:center}
+.shell{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 68px)}aside{border-right:1px solid var(--line);padding:20px 13px;background:#101216}.nav{width:100%;border:0;background:none;color:var(--muted);padding:12px;border-radius:10px;text-align:left;margin:3px 0;font-weight:600}.nav.active,.nav:hover{background:#282019;color:#ff9b62}.main{padding:28px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:22px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.stat,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}.stat strong{display:block;font:800 27px Manrope;margin-top:8px}.stat span{color:var(--muted);font-size:12px}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel)}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:14px;border-bottom:1px solid var(--line)}th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}td{font-size:13px}.pill{display:inline-block;padding:5px 8px;border-radius:30px;background:#20242b;color:#b9c0cb;font-size:11px;font-weight:700}.pill.live{background:#123528;color:#68e0a7}.actions{display:flex;gap:6px;flex-wrap:wrap}
+.editor-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:15px}.tab{background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:9px 12px;border-radius:9px}.tab.active{color:#ff9b62;border-color:#79401f;background:#2a1b13}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.span2{grid-column:1/-1}.previewbox{background:linear-gradient(145deg,#242830,#111318);border:1px solid var(--line);border-radius:16px;padding:20px;position:sticky;top:90px;height:max-content}.previewbox .sample{margin-top:14px;border-radius:12px;min-height:180px;padding:18px;background:#080a0e;border:1px solid #343943}.notice{padding:12px 14px;border-radius:10px;background:#1d2027;color:#bdc4cf;margin:12px 0}.toast{position:fixed;bottom:20px;right:20px;background:#20252d;border:1px solid #414957;border-radius:12px;padding:13px 17px;z-index:20;max-width:90vw}.empty{padding:35px;text-align:center;color:var(--muted)}
+@media(max-width:850px){.shell{grid-template-columns:1fr}aside{display:flex;gap:5px;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.nav{white-space:nowrap;width:auto;margin:0}.main{padding:18px}.grid{grid-template-columns:1fr 1fr}.editor-layout{grid-template-columns:1fr}.previewbox{position:static}.topbar{padding:0 14px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr}.span2{grid-column:auto}.pagehead{align-items:flex-start;flex-direction:column}.topbar .muted{display:none}}
+</style>
+</head>
+<body>
+<section id="login">
+ <div class="login-card">
+  <div class="logo">WEB<span>MANAGER</span></div>
+  <p class="muted">Master Admin · Sign in to manage your client websites.</p>
+  <form id="loginForm">
+   <div class="field"><label>EMAIL</label><input id="email" type="email" autocomplete="username" required></div>
+   <div class="field"><label>PASSWORD</label><input id="password" type="password" autocomplete="current-password" required></div>
+   <button class="btn" style="width:100%;margin-top:8px">Sign in</button>
+  </form>
+  <p id="loginError" class="muted"></p>
+ </div>
+</section>
+<section id="app" class="hidden">
+ <header class="topbar"><div class="logo">WEB<span>MANAGER</span></div><div class="top-actions"><span id="userEmail" class="muted"></span><button id="logout" class="btn secondary small">Sign out</button></div></header>
+ <div class="shell">
+  <aside>
+   <button class="nav active" data-page="overview">◫ Overview</button>
+   <button class="nav" data-page="websites">▣ Websites</button>
+   <button class="nav" data-page="editor">✎ Website Editor</button>
+   <button class="nav" data-page="settings">⚙ Settings</button>
+  </aside>
+  <main class="main">
+   <section id="page-overview">
+    <div class="pagehead"><div><h1>Overview</h1><p class="muted">Your website business at a glance.</p></div><button class="btn" id="newSiteTop">＋ New website</button></div>
+    <div class="grid">
+     <div class="stat"><span>TOTAL WEBSITES</span><strong id="totalCount">0</strong></div>
+     <div class="stat"><span>PUBLISHED</span><strong id="liveCount">0</strong></div>
+     <div class="stat"><span>DRAFTS</span><strong id="draftCount">0</strong></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Recent websites</h2><div id="recentList" class="empty">Loading websites…</div></div>
+   </section>
+   <section id="page-websites" class="hidden">
+    <div class="pagehead"><div><h1>Websites</h1><p class="muted">Create and manage every client website.</p></div><button class="btn" id="newSite">＋ Add website</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Business</th><th>Slug</th><th>Theme</th><th>Status</th><th>Actions</th></tr></thead><tbody id="siteRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+   </section>
+   <section id="page-editor" class="hidden">
+    <div class="pagehead"><div><h1 id="editorTitle">Website Editor</h1><p class="muted">Edit content, design and publish settings.</p></div><div class="actions"><button class="btn secondary" id="previewBtn">Preview</button><button class="btn" id="saveBtn">Save changes</button></div></div>
+    <div class="field"><label>SELECT WEBSITE</label><select id="editorSelect"><option value="">Choose a website…</option></select></div>
+    <div id="editorArea" class="hidden">
+     <div class="tabs" id="editorTabs">
+      <button class="tab active" data-tab="identity">Identity</button><button class="tab" data-tab="hero">Hero</button><button class="tab" data-tab="about">About</button><button class="tab" data-tab="services">Services</button><button class="tab" data-tab="gallery">Gallery</button><button class="tab" data-tab="contact">Contact</button><button class="tab" data-tab="seo">SEO</button>
+     </div>
+     <div class="editor-layout"><div class="card" id="editorFields"></div><div class="previewbox"><h3>Live content preview</h3><p class="muted">Preview updates as you edit.</p><div class="sample" id="miniPreview"></div><p class="muted" style="font-size:11px">This is a quick content preview. Use Preview for the full website.</p></div></div>
+    </div>
+    <div id="editorEmpty" class="notice">Choose a website above, or add a new one first.</div>
+   </section>
+   <section id="page-settings" class="hidden">
+    <div class="pagehead"><div><h1>Settings</h1><p class="muted">System configuration.</p></div></div>
+    <div class="card"><h2>Platform setup</h2><p class="muted">Connected to your existing Supabase project. Keep your publishable key in config.js only. Never use a secret/service_role key in this frontend.</p><div class="notice">Public website URLs use the shared template and a site slug, for example: client-template/?site=apex-autocare</div><h3>Admin access</h3><p class="muted">Only accounts listed in public.admin_users should have dashboard access. Do not share this admin login with clients.</p></div>
+   </section>
+  </main>
+ </div>
+</section>
+<div id="toast" class="toast hidden"></div>
+<script>
+const cfg=window.WM_CONFIG||{};
+const sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY);
+let websites=[],current=null,tab="identity";
+const $=id=>document.getElementById(id);
+const defaultContent=()=>({hero:{eyebrow:"WELCOME",title:"Your business, presented beautifully.",subtitle:"A clear introduction that turns visitors into customers.",buttonText:"Contact us",buttonUrl:"#contact",image:""},about:{title:"About our business",text:"Tell customers what makes your business different."},services:[{name:"Service One",description:"Describe your service here.",price:""},{name:"Service Two",description:"Describe your service here.",price:""}],gallery:[],contact:{address:"",email:"",instagram:"",facebook:""},seo:{title:"",description:""}});
+function toast(msg){$("toast").textContent=msg;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),2800)}
+function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function normalize(c){return {...defaultContent(),...(c||{}),hero:{...defaultContent().hero,...(c?.hero||{})},about:{...defaultContent().about,...(c?.about||{})},contact:{...defaultContent().contact,...(c?.contact||{})},seo:{...defaultContent().seo,...(c?.seo||{})},services:Array.isArray(c?.services)?c.services:defaultContent().services,gallery:Array.isArray(c?.gallery)?c.gallery:[]}}
+async function isAdmin(user){const {data,error}=await sb.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();return !error&&!!data}
+async function boot(){const {data:{session}}=await sb.auth.getSession();if(session)await enter(session.user)}
+async function enter(user){if(!(await isAdmin(user))){await sb.auth.signOut();$("loginError").textContent="This account is not an authorized admin. Add its Auth UID to admin_users first.";return}
+$("login").classList.add("hidden");$("app").classList.remove("hidden");$("userEmail").textContent=user.email||"";await loadSites()}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="Signing in…";const {data,error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("loginError").textContent=error.message;return}await enter(data.user)});
+$("logout").onclick=async()=>{await sb.auth.signOut();location.reload()};
+async function loadSites(){const {data,error}=await sb.from("websites").select("*").order("updated_at",{ascending:false});if(error){toast("Could not load websites: "+error.message);return}websites=data||[];renderSites();fillEditorSelect()}
+function renderSites(){$("totalCount").textContent=websites.length;$("liveCount").textContent=websites.filter(x=>x.is_published).length;$("draftCount").textContent=websites.filter(x=>!x.is_published).length;
+$("siteRows").innerHTML=websites.length?websites.map(s=>`<tr><td><b>${esc(s.business_name)}</b></td><td>${esc(s.slug)}</td><td>${esc(s.theme||"dark")}</td><td><span class="pill ${s.is_published?"live":""}">${s.is_published?"PUBLISHED":"DRAFT"}</span></td><td><div class="actions"><button class="btn secondary small" onclick="editSite('${s.id}')">Edit</button><button class="btn secondary small" onclick="togglePublish('${s.id}')">${s.is_published?"Unpublish":"Publish"}</button><button class="btn danger small" onclick="deleteSite('${s.id}')">Delete</button></div></td></tr>`).join(""):`<tr><td colspan="5" class="empty">No websites yet. Add your first client.</td></tr>`;
+$("recentList").innerHTML=websites.slice(0,5).map(s=>`<div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)"><span><b>${esc(s.business_name)}</b><br><small class="muted">${esc(s.slug)}</small></span><span class="pill ${s.is_published?"live":""}">${s.is_published?"LIVE":"DRAFT"}</span></div>`).join("")||"No websites yet."}
+function fillEditorSelect(){$("editorSelect").innerHTML='<option value="">Choose a website…</option>'+websites.map(s=>`<option value="${s.id}">${esc(s.business_name)} (${esc(s.slug)})</option>`).join("");if(current){$("editorSelect").value=current.id}}
+async function createSite(){const name=prompt("Business name?");if(!name)return;let slug=(prompt("Website slug (lowercase, no spaces):",name.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""))||"").toLowerCase().trim();if(!slug)return;if(!/^[a-z0-9-]+$/.test(slug)){toast("Slug can only contain lowercase letters, numbers and hyphens.");return}const {data,error}=await sb.from("websites").insert({business_name:name,slug,phone_number:"",whatsapp_number:"",theme:"dark",content:defaultContent(),is_published:false}).select().single();if(error){toast(error.message);return}await loadSites();openEditor(data.id);toast("Website created")}
+$("newSite").onclick=createSite;$("newSiteTop").onclick=createSite;
+window.editSite=id=>openEditor(id);
+function openEditor(id){const s=websites.find(x=>x.id===id);if(!s)return;current={...s,content:normalize(s.content)};$("editorSelect").value=id;$("editorArea").classList.remove("hidden");$("editorEmpty").classList.add("hidden");$("editorTitle").textContent="Edit · "+s.business_name;tab="identity";document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));renderEditor()}
+$("editorSelect").onchange=()=>{if($("editorSelect").value)openEditor($("editorSelect").value);else{$("editorArea").classList.add("hidden");$("editorEmpty").classList.remove("hidden")}};
+$("editorTabs").onclick=e=>{const b=e.target.closest(".tab");if(!b)return;tab=b.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));renderEditor()};
+function input(label,key,value,kind="input",span=false,placeholder=""){return `<div class="field ${span?"span2":""}"><label>${label}</label>${kind==="textarea"?`<textarea data-key="${key}" placeholder="${placeholder}">${esc(value||"")}</textarea>`:`<input data-key="${key}" value="${esc(value||"")}" placeholder="${placeholder}">`}</div>`}
+function renderEditor(){if(!current)return;const c=current.content;let h="";
+if(tab==="identity"){h=input("BUSINESS NAME","business_name",current.business_name)+input("URL SLUG","slug",current.slug)+input("PHONE NUMBER","phone_number",current.phone_number)+input("WHATSAPP NUMBER (INTERNATIONAL FORMAT, NO +)","whatsapp_number",current.whatsapp_number)+`<div class="field"><label>DESIGN PRESET</label><select data-key="theme"><option value="dark" ${current.theme==="dark"?"selected":""}>Dark Luxury · Orange</option><option value="gold" ${current.theme==="gold"?"selected":""}>Luxury · Champagne Gold</option><option value="light" ${current.theme==="light"?"selected":""}>Minimal · Light</option><option value="bold" ${current.theme==="bold"?"selected":""}>Bold Modern · Blue</option></select></div><div class="field"><label>PUBLISH STATUS</label><select data-key="is_published"><option value="false" ${!current.is_published?"selected":""}>Draft</option><option value="true" ${current.is_published?"selected":""}>Published</option></select></div>`}
+if(tab==="hero"){h=input("EYEBROW","hero.eyebrow",c.hero.eyebrow)+input("MAIN HEADING","hero.title",c.hero.title)+input("BUTTON TEXT","hero.buttonText",c.hero.buttonText)+input("BUTTON LINK","hero.buttonUrl",c.hero.buttonUrl)+input("SUBHEADING","hero.subtitle",c.hero.subtitle,"textarea",true)+input("HERO IMAGE URL","hero.image",c.hero.image,"input",true,"Paste an image URL or upload via Gallery")}
+if(tab==="about"){h=input("SECTION TITLE","about.title",c.about.title)+input("ABOUT TEXT","about.text",c.about.text,"textarea",true)}
+if(tab==="services"){h=`<p class="muted">One service per line. Format: Service name | Description | Price</p><div class="field"><label>SERVICES</label><textarea data-key="servicesText" style="min-height:240px">${esc(c.services.map(x=>[x.name,x.description,x.price].join(" | ")).join("\n"))}</textarea></div><div class="notice">Example: Full Detailing | Interior and exterior detailing | RM250</div>`}
+if(tab==="gallery"){h=`<p class="muted">One image URL per line. You can upload images below to Supabase Storage.</p><div class="field"><label>GALLERY IMAGE URLS</label><textarea data-key="galleryText" style="min-height:160px">${esc(c.gallery.join("\n"))}</textarea></div><div class="field"><label>UPLOAD IMAGE</label><input type="file" id="imageUpload" accept="image/*"></div><button class="btn secondary" id="uploadBtn" type="button">Upload to Media Storage</button><p class="muted" id="uploadStatus"></p>`}
+if(tab==="contact"){h=input("ADDRESS","contact.address",c.contact.address,"textarea",true)+input("EMAIL","contact.email",c.contact.email)+input("INSTAGRAM URL","contact.instagram",c.contact.instagram)+input("FACEBOOK URL","contact.facebook",c.contact.facebook)}
+if(tab==="seo"){h=input("SEO PAGE TITLE","seo.title",c.seo.title,"input",true)+input("SEO DESCRIPTION","seo.description",c.seo.description,"textarea",true)}
+$("editorFields").innerHTML=`<div class="formgrid">${h}</div>`;bindEditor();updateMini()}
+function setPath(obj,path,val){const p=path.split(".");let x=obj;for(let i=0;i<p.length-1;i++)x=x[p[i]];x[p[p.length-1]]=val}
+function bindEditor(){document.querySelectorAll("#editorFields [data-key]").forEach(el=>{el.addEventListener("input",()=>{const k=el.dataset.key;if(k==="business_name"||k==="slug"||k==="phone_number"||k==="whatsapp_number")current[k]=el.value;else if(k==="theme")current.theme=el.value;else if(k==="is_published")current.is_published=el.value==="true";else if(k==="servicesText")current.content.services=el.value.split("\n").map(line=>{let [name="",description="",price=""]=line.split("|").map(x=>x.trim());return{name,description,price}}).filter(x=>x.name);else if(k==="galleryText")current.content.gallery=el.value.split("\n").map(x=>x.trim()).filter(Boolean);else if(k.startsWith("hero.")||k.startsWith("about.")||k.startsWith("contact.")||k.startsWith("seo."))setPath(current.content,k,el.value);updateMini()})});const up=$("uploadBtn");if(up)up.onclick=uploadImage}
+function updateMini(){if(!current)return;const c=current.content;$("miniPreview").innerHTML=`<div style="font-size:10px;color:#ff9b62;letter-spacing:2px">${esc(c.hero.eyebrow)}</div><h2 style="margin:10px 0;color:#fff">${esc(c.hero.title)}</h2><p style="color:#b8bec9">${esc(c.hero.subtitle)}</p><div style="margin-top:18px;color:#ff9b62;font-weight:700">${esc(current.business_name)}</div><small style="color:#9ba2ad">${c.services.length} services · ${c.gallery.length} gallery images</small>`}
+async function saveCurrent(){if(!current)return;const payload={business_name:current.business_name,slug:current.slug,phone_number:current.phone_number,whatsapp_number:current.whatsapp_number,theme:current.theme,content:current.content,is_published:current.is_published,updated_at:new Date().toISOString()};const {data,error}=await sb.from("websites").update(payload).eq("id",current.id).select().single();if(error){toast("Save failed: "+error.message);return}current={...data,content:normalize(data.content)};await loadSites();$("editorSelect").value=current.id;toast("Changes saved")}
+$("saveBtn").onclick=saveCurrent;$("previewBtn").onclick=()=>{if(!current)return;const base=location.href.split("/admin/")[0];window.open(base+"/client-template/?site="+encodeURIComponent(current.slug),"_blank")};
+async function togglePublish(id){const s=websites.find(x=>x.id===id);const {error}=await sb.from("websites").update({is_published:!s.is_published,updated_at:new Date().toISOString()}).eq("id",id);if(error){toast(error.message);return}await loadSites();toast("Publish status updated")}
+async function deleteSite(id){const s=websites.find(x=>x.id===id);if(!confirm("Delete "+s.business_name+"? This cannot be undone."))return;const {error}=await sb.from("websites").delete().eq("id",id);if(error){toast(error.message);return}if(current?.id===id){current=null;$("editorArea").classList.add("hidden");$("editorEmpty").classList.remove("hidden")}await loadSites();toast("Website deleted")}
+async function uploadImage(){const f=$("imageUpload").files[0];if(!f||!current)return;const ext=(f.name.split(".").pop()||"jpg").toLowerCase();const path=`${current.slug}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;$("uploadStatus").textContent="Uploading…";const {data,error}=await sb.storage.from("website-media").upload(path,f,{upsert:false,contentType:f.type});if(error){$("uploadStatus").textContent=error.message;return}const {data:pub}=sb.storage.from("website-media").getPublicUrl(data.path);current.content.gallery.push(pub.publicUrl);$("uploadStatus").textContent="Uploaded. Image URL added to gallery. Save changes to keep it.";renderEditor()}
+document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main>section").forEach(x=>x.classList.add("hidden"));$("page-"+b.dataset.page).classList.remove("hidden");if(b.dataset.page==="editor")fillEditorSelect()});
+boot();
+</script>
+</body></html>
