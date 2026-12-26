@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -182,6 +181,407 @@ td{font-size:13px}
     <div class="card">
      <h2>Platform setup</h2>
      <p class="muted">Connected to your existing Supabase project. Keep your publishable key in config.js only. Never use a secret/service_role key in this frontend.</p>
+     <div class="notice">Public website URLs use the shared template and a site slug, for example: client-template/?site=apex-autocare</div>
+     <h3>Admin access</h3>
+     <p class="muted">Only accounts listed in public.admin_users should have dashboard access. Do not share this admin login with clients.</p>
+    </div>
+   </section>
+  </main>
+ </div>
+</section>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+let sb = null;
+let websites = [];
+let current = null;
+let tab = "identity";
+let loginBusy = false;
+
+const defaultContent = () => ({
+ hero:{
+  eyebrow:"WELCOME",
+  title:"Your business, presented beautifully.",
+  subtitle:"A clear introduction that turns visitors into customers.",
+  buttonText:"Contact us",
+  buttonUrl:"#contact",
+  image:""
+ },
+ about:{
+  title:"About our business",
+  text:"Tell customers what makes your business different."
+ },
+ services:[
+  {name:"Service One",description:"Describe your service here.",price:""},
+  {name:"Service Two",description:"Describe your service here.",price:""}
+ ],
+ gallery:[],
+ contact:{address:"",email:"",instagram:"",facebook:""},
+ seo:{title:"",description:""}
+});
+
+function showError(message){
+ const box=$("loginError");
+ box.textContent=message;
+ box.classList.remove("hidden");
+ box.className="errorbox";
+}
+
+function clearError(){
+ $("loginError").textContent="";
+ $("loginError").className="hidden";
+}
+
+function toast(message){
+ $("toast").textContent=message;
+ $("toast").classList.remove("hidden");
+ setTimeout(()=>$("toast").classList.add("hidden"),3500);
+}
+
+function esc(value=""){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function normalize(content){
+ const d=defaultContent();
+ const c=content||{};
+ return {
+  ...d,
+  ...c,
+  hero:{...d.hero,...(c.hero||{})},
+  about:{...d.about,...(c.about||{})},
+  contact:{...d.contact,...(c.contact||{})},
+  seo:{...d.seo,...(c.seo||{})},
+  services:Array.isArray(c.services)?c.services:d.services,
+  gallery:Array.isArray(c.gallery)?c.gallery:[]
+ };
+}
+
+function setSystemStatus(message,isError=false){
+ $("systemStatus").textContent=message;
+ $("systemStatus").className=isError?"errorbox":"notice";
+}
+
+function initializeSupabase(){
+ try{
+  if(!window.WM_CONFIG){
+   throw new Error("config.js did not load. Check the file location and script path.");
+  }
+
+  const cfg=window.WM_CONFIG;
+
+  if(!cfg.SUPABASE_URL || !cfg.SUPABASE_PUBLISHABLE_KEY){
+   throw new Error("Supabase URL or Publishable Key is missing in config.js.");
+  }
+
+  if(!window.supabase || typeof window.supabase.createClient!=="function"){
+   throw new Error("Supabase JavaScript library did not load.");
+  }
+
+  sb=window.supabase.createClient(
+   cfg.SUPABASE_URL,
+   cfg.SUPABASE_PUBLISHABLE_KEY
+  );
+
+  setSystemStatus("Connection setup ready. Sign in to continue.");
+  return true;
+
+ }catch(error){
+  setSystemStatus("SYSTEM ERROR: "+error.message,true);
+  $("loginButton").disabled=true;
+  return false;
+ }
+}
+
+async function isAdmin(user){
+ const {data,error}=await sb
+  .from("admin_users")
+  .select("user_id")
+  .eq("user_id",user.id)
+  .maybeSingle();
+
+ if(error){
+  throw new Error(
+   "ADMIN DATABASE CHECK FAILED\n"+
+   "Message: "+error.message+"\n"+
+   "Code: "+(error.code||"Unknown")+"\n"+
+   "Details: "+(error.details||"None")+"\n"+
+   "Hint: "+(error.hint||"None")
+  );
+ }
+
+ if(!data){
+  throw new Error(
+   "ADMIN ACCOUNT NOT FOUND\n"+
+   "Your Supabase Auth UID is:\n"+
+   user.id+"\n\n"+
+   "This UID was not found in public.admin_users under user_id."
+  );
+ }
+
+ return true;
+}
+
+async function enter(user){
+ try{
+  setSystemStatus("Checking admin permission…");
+  await isAdmin(user);
+
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("userEmail").textContent=user.email||"";
+
+  await loadSites();
+
+ }catch(error){
+  console.error("ADMIN ACCESS ERROR:",error);
+  showError(error.message);
+  setSystemStatus("Admin verification failed.",true);
+ }
+}
+
+async function boot(){
+ if(!sb)return;
+
+ try{
+  const {data,error}=await sb.auth.getSession();
+
+  if(error){
+   throw error;
+  }
+
+  if(data.session){
+   await enter(data.session.user);
+  }
+
+ }catch(error){
+  console.error("BOOT ERROR:",error);
+  showError("SESSION ERROR: "+error.message);
+ }
+}
+
+$("loginForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+
+ if(loginBusy || !sb)return;
+
+ loginBusy=true;
+ clearError();
+
+ const button=$("loginButton");
+ button.disabled=true;
+ button.textContent="Signing in…";
+ setSystemStatus("Connecting to Supabase…");
+
+ try{
+  const email=$("email").value.trim();
+  const password=$("password").value;
+
+  const {data,error}=await sb.auth.signInWithPassword({
+   email,
+   password
+  });
+
+  if(error){
+   throw new Error(
+    "LOGIN FAILED\n"+
+    "Message: "+error.message+"\n"+
+    "Status: "+(error.status||"Unknown")
+   );
+  }
+
+  if(!data.user){
+   throw new Error("Supabase did not return a user after login.");
+  }
+
+  await enter(data.user);
+
+ }catch(error){
+  console.error("SIGN IN ERROR:",error);
+  showError(error.message||String(error));
+  setSystemStatus("Login unsuccessful.",true);
+
+ }finally{
+  loginBusy=false;
+  button.disabled=false;
+  button.textContent="Sign in";
+ }
+});
+
+$("logout").onclick=async()=>{
+ if(!sb)return;
+ const {error}=await sb.auth.signOut();
+ if(error){toast(error.message);return}
+ location.reload();
+};
+
+async function loadSites(){
+ const {data,error}=await sb
+  .from("websites")
+  .select("*")
+  .order("updated_at",{ascending:false});
+
+ if(error){
+  toast("Could not load websites: "+error.message);
+  console.error("LOAD WEBSITES ERROR:",error);
+  return;
+ }
+
+ websites=data||[];
+ renderSites();
+ fillEditorSelect();
+}
+
+function renderSites(){
+ $("totalCount").textContent=websites.length;
+ $("liveCount").textContent=websites.filter(x=>x.is_published).length;
+ $("draftCount").textContent=websites.filter(x=>!x.is_published).length;
+
+ $("siteRows").innerHTML=websites.length
+  ?websites.map(s=>`
+   <tr>
+    <td><b>${esc(s.business_name)}</b></td>
+    <td>${esc(s.slug)}</td>
+    <td>${esc(s.theme||"dark")}</td>
+    <td><span class="pill ${s.is_published?"live":""}">${s.is_published?"PUBLISHED":"DRAFT"}</span></td>
+    <td>
+     <div class="actions">
+      <button class="btn secondary small" onclick="editSite('${esc(s.id)}')">Edit</button>
+      <button class="btn secondary small" onclick="togglePublish('${esc(s.id)}')">${s.is_published?"Unpublish":"Publish"}</button>
+      <button class="btn danger small" onclick="deleteSite('${esc(s.id)}')">Delete</button>
+     </div>
+    </td>
+   </tr>`).join("")
+  :'<tr><td colspan="5" class="empty">No websites yet. Add your first client.</td></tr>';
+
+ $("recentList").innerHTML=websites.slice(0,5).map(s=>`
+  <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)">
+   <span><b>${esc(s.business_name)}</b><br><small class="muted">${esc(s.slug)}</small></span>
+   <span class="pill ${s.is_published?"live":""}">${s.is_published?"LIVE":"DRAFT"}</span>
+  </div>`).join("")||"No websites yet.";
+}
+
+function fillEditorSelect(){
+ $("editorSelect").innerHTML=
+  '<option value="">Choose a website…</option>'+
+  websites.map(s=>`<option value="${esc(s.id)}">${esc(s.business_name)} (${esc(s.slug)})</option>`).join("");
+
+ if(current){
+  $("editorSelect").value=current.id;
+ }
+}
+
+async function createSite(){
+ const name=prompt("Business name?");
+ if(!name)return;
+
+ const suggested=name.toLowerCase().trim()
+  .replace(/[^a-z0-9]+/g,"-")
+  .replace(/^-|-$/g,"");
+
+ const slug=(prompt("Website slug (lowercase, no spaces):",suggested)||"")
+  .toLowerCase().trim();
+
+ if(!slug)return;
+
+ if(!/^[a-z0-9-]+$/.test(slug)){
+  toast("Slug can only contain lowercase letters, numbers and hyphens.");
+  return;
+ }
+
+ const {data,error}=await sb.from("websites").insert({
+  business_name:name,
+  slug,
+  phone_number:"",
+  whatsapp_number:"",
+  theme:"dark",
+  content:defaultContent(),
+  is_published:false
+ }).select().single();
+
+ if(error){
+  toast("Create failed: "+error.message);
+  return;
+ }
+
+ await loadSites();
+ openEditor(data.id);
+ toast("Website created");
+}
+
+$("newSite").onclick=createSite;
+$("newSiteTop").onclick=createSite;
+
+window.editSite=id=>openEditor(id);
+
+function openEditor(id){
+ const site=websites.find(x=>x.id===id);
+ if(!site)return;
+
+ current={...site,content:normalize(site.content)};
+ $("editorSelect").value=id;
+ $("editorArea").classList.remove("hidden");
+ $("editorEmpty").classList.add("hidden");
+ $("editorTitle").textContent="Edit · "+site.business_name;
+
+ tab="identity";
+ document.querySelectorAll(".tab").forEach(x=>{
+  x.classList.toggle("active",x.dataset.tab===tab);
+ });
+
+ renderEditor();
+}
+
+$("editorSelect").onchange=()=>{
+ if($("editorSelect").value){
+  openEditor($("editorSelect").value);
+ }else{
+  $("editorArea").classList.add("hidden");
+  $("editorEmpty").classList.remove("hidden");
+ }
+};
+
+$("editorTabs").onclick=event=>{
+ const button=event.target.closest(".tab");
+ if(!button)return;
+
+ tab=button.dataset.tab;
+
+ document.querySelectorAll(".tab").forEach(x=>{
+  x.classList.toggle("active",x===button);
+ });
+
+ renderEditor();
+};
+
+function input(label,key,value,kind="input",span=false,placeholder=""){
+ return `<div class="field ${span?"span2":""}">
+  <label>${label}</label>
+  ${kind==="textarea"
+   ?`<textarea data-key="${key}" placeholder="${placeholder}">${esc(value||"")}</textarea>`
+   :`<input data-key="${key}" value="${esc(value||"")}" placeholder="${placeholder}">`}
+ </div>`;
+}
+
+function renderEditor(){
+ if(!current)return;
+
+ const c=current.content;
+ let html="";
+
+ if(tab==="identity"){
+  html=
+   input("BUSINESS NAME","business_name",current.business_name)+
+   input("URL SLUG","slug",current.slug)+
+   input("PHONE NUMBER","phone_number",current.phone_number)+
+   input("WHATSAPP NUMBER (INTERNATIONAL FORMAT, NO +)","whatsapp_number",current.whatsapp_number)a secret/service_role key in this frontend.</p>
      <div class="notice">Public website URLs use the shared template and a site slug, for example: client-template/?site=apex-autocare</div>
      <h3>Admin access</h3>
      <p class="muted">Only accounts listed in public.admin_users should have dashboard access. Do not share this admin login with clients.</p>
