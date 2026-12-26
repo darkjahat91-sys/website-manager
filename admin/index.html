@@ -305,7 +305,9 @@ if (!cfg.SUPABASE_URL || !cfg.SUPABASE_PUBLISHABLE_KEY) {
 const sb = window.supabase.createClient(
   cfg.SUPABASE_URL,
   cfg.SUPABASE_PUBLISHABLE_KEY
-);
+);console.log("WM CONFIG:", window.WM_CONFIG);
+console.log("SUPABASE LIBRARY:", window.supabase);
+console.log("SUPABASE CLIENT:", sb);
 
 const $ = id => document.getElementById(id);
 
